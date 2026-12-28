@@ -1,0 +1,70 @@
+layout(local_size_x=128) in;
+// The first four words are a DrawArraysIndirectCommand. In each subsequent
+// word the low 18 bits map dense index -> cell and face mask, and the high
+// 13 bits map cell -> dense index + 1. The two maps share storage.
+layout(std430, binding=0) buffer Work {
+    uint count, instances, first, baseInstance;
+    uint entries[];
+};
+uniform int updateCount;
+uniform int updates[128];
+shared uint activeCount;
+
+void setEntry(uint at, uint value) {
+    entries[at] = (entries[at] & ~0x3ffffu) | value;
+}
+
+void link(uint cell, uint slot) {
+    entries[cell] = (entries[cell] & 0x3ffffu) | (slot << 18);
+}
+
+void patchCell(uint cell) {
+    uint index = entries[cell] >> 18;
+    uint mask = surface(int(cell), stateAt(int(cell)));
+    if (mask != 0u) {
+        if (index == 0u) {
+            index = count / 36u + 1u;
+            count += 36u;
+            link(cell, index);
+        }
+        setEntry(index - 1u, cell | (mask << 12));
+    } else if (index != 0u) {
+        count -= 36u;
+        uint last = count / 36u;
+        if (last != index - 1u) {
+            uint moved = entries[last] & 0x3ffffu;
+            setEntry(index - 1u, moved);
+            link(moved & 4095u, index);
+        }
+        link(cell, 0u);
+    }
+}
+
+void main() {
+    uint lane = gl_LocalInvocationIndex;
+    // Updates touch only the edited cell and the immediate face neighbours.
+    // Serialize swap-removal within this small batch, never across tiles.
+    if (updateCount != 0) {
+        if (lane == 0u)
+            for (int j = 0; j < updateCount; ++j) patchCell(uint(updates[j]));
+        return;
+    }
+    if (lane == 0u) activeCount = 0u;
+    for (uint i = lane; i < 4096u; i += 128u) entries[i] = 0u;
+    memoryBarrierBuffer();
+    barrier();
+    for (uint i = lane; i < 4096u; i += 128u) {
+        uint mask = surface(int(i), stateAt(int(i)));
+        if (mask == 0u) continue;
+        uint at = atomicAdd(activeCount, 1u);
+        atomicOr(entries[at], i | (mask << 12));
+        atomicOr(entries[i], (at + 1u) << 18);
+    }
+    barrier();
+    if (lane == 0u) {
+        count = activeCount * 36u;
+        instances = 1u;
+        first = 0u;
+        baseInstance = 0u;
+    }
+}

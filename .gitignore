@@ -1,0 +1,11 @@
+.gradle/
+build/
+run/
+libs/*.jar
+
+*.litematic
+!src/smoke/mixed.litematic
+.idea/
+*.iml
+*.log
+.env*

@@ -1,0 +1,144 @@
+#version 450
+#define MAX_PIXELS 0
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0,binding=0,std430) buffer Scene { uint data[]; };
+layout(push_constant) uniform View {
+    vec4 angles;
+    vec4 plane;
+    int first;
+    int target;
+    int side;
+    int mip;
+} view;
+
+uint word(uint pages, uint i, uint bits) {
+    uint base=data[pages+(i>>9)];
+    if (base==0) return 0;
+    if ((base&0x80000000u)==0) return data[base+(i&511u)];
+    uint group=(base&0x7fffffffu)+((i>>6)&7u)*2;
+    uint mask=data[group];
+    uint bit=1u<<((i>>1)&31u);
+    if ((mask&bit)==0) {
+        uint period=bits>>findLSB(bits);
+        return data[(base&0x7fffffffu)+16+((i&511u)%(period*2u))];
+    }
+    uint rank=bitCount(mask&(bit-1));
+    return data[data[group+1]+2*rank+(i&1u)];
+}
+
+uint material(uint base, uvec3 p, uvec3 dim) {
+    uint index=(p.y*dim.z+p.z)*dim.x+p.x;
+    uint bits=data[base+6], pages=data[base+7], lo,hi;
+    umulExtended(index,bits,hi,lo);
+    uint i=(hi<<27)|(lo>>5), shift=lo&31u;
+    uint id=word(pages,i,bits)>>shift;
+    if (shift+bits>32) id|=word(pages,i+1,bits)<<(32-shift);
+    id&=(1u<<bits)-1;
+    return id<data[base+9] ? data[data[base+8]+id] : 0;
+}
+
+uint nearestSurface(ivec2 pixel,vec2 offset,float limit,out float best) {
+    float s=view.angles.x,c=view.angles.y,t=view.angles.z,h=view.angles.w;
+    vec2 ab=view.plane.xy+(vec2(pixel)+offset-float(view.side)*.5)*view.plane.zw;
+    vec3 origin=vec3(ab.x*c+ab.y*t*s,-ab.y*h,-ab.x*s+ab.y*t*c);
+    vec3 dir=vec3(s*h,t,c*h);
+    ivec3 signDir=ivec3(sign(dir));
+    vec3 delta=abs(1.0/dir);
+    best=-1e30;
+    uint result=0;
+    uint regions=data[3*MAX_PIXELS];
+    for(uint k=0;k<regions;k++) {
+        uint base=3*MAX_PIXELS+1+k*10;
+        vec3 o=origin-vec3(ivec3(data[base],data[base+1],data[base+2]));
+        ivec3 dim=ivec3(data[base+3],data[base+4],data[base+5]);
+        vec3 a=-o/dir, b=(vec3(dim)-o)/dir;
+        vec3 near=max(a,b), far=min(a,b);
+        float depth=min(near.x,min(near.y,near.z));
+        if(depth<=max(best,max(far.x,max(far.y,far.z)))) continue;
+        ivec3 p=clamp(ivec3(o+depth*dir),ivec3(0),dim-1);
+        int axis=depth==near.y?1:depth==near.x?0:2;
+        vec3 edge=(vec3(p)+vec3(lessThan(dir,vec3(0)))-o)/dir;
+        uint previous=0;
+        while(depth>best && all(greaterThanEqual(p,ivec3(0))) && all(lessThan(p,dim))) {
+            uint mat=material(base,uvec3(p),uvec3(dim));
+            uint flags=mat==0?0u:data[mat]>>30;
+            bool surface=depth<limit && mat!=0 && (flags==0u || mat!=previous);
+            previous=mat;
+            if(surface) {
+                vec3 f=o+depth*dir-vec3(p);
+                bool positive=signDir[axis]>0;
+                vec2 uv=axis==1 ? vec2(f.x,positive?f.z:1-f.z) :
+                    axis==0 ? vec2(positive?1-f.z:f.z,1-f.y) : vec2(positive?f.x:1-f.x,1-f.y);
+                int m=flags==2u?16:view.mip;
+                ivec2 xy=clamp(ivec2(uv*m),ivec2(0),ivec2(m-1));
+                uint tex=data[mat+axis+(positive?0:3)]&0x3fffffffu;
+                uint rgb=data[tex+(1024-4*m*m)/3+xy.y*m+xy.x];
+                if(rgb!=0) {
+                    uint shade=axis==1?256:axis==0?180:216;
+                    uvec3 col=((uvec3(rgb>>16,rgb>>8,rgb)&255u)*shade)>>8;
+                    uint alpha=flags==1u?clamp(rgb>>24,31u,224u):255u;
+                    result=col.r|(col.g<<8)|(col.b<<16)|(alpha<<24);
+                    best=depth;
+                    break;
+                }
+            }
+            axis=edge.x>=edge.y && edge.x>=edge.z?0:edge.y>=edge.z?1:2;
+            depth=edge[axis];
+            edge[axis]-=delta[axis];
+            p[axis]-=signDir[axis];
+        }
+    }
+    return result;
+}
+
+uint tracePixel(ivec2 pixel,vec2 offset) {
+    float depth;
+    uint hit=nearestSurface(pixel,offset,1e30,depth);
+    if(hit==0u || (hit>>24)==255u) return hit;
+    vec3 accum=vec3(0);
+    float remain=1.0;
+    while(hit!=0u) {
+        float w=remain*(float(hit>>24)/255.0);
+        accum+=w*vec3(uvec3(hit,hit>>8,hit>>16)&255u);
+        remain-=w;
+        if(remain<0.05) break;
+        float limit=depth;
+        hit=nearestSurface(pixel,offset,limit,depth);
+    }
+    float coverage=1.0-remain;
+    uvec3 col=uvec3(round(accum/coverage));
+    return col.r|(col.g<<8)|(col.b<<16)|(uint(round(255.0*coverage))<<24);
+}
+
+// Keep premultiplied RGB sums and coverage between refinements. Each lane owns
+// one pixel and no history survives the start of a new camera sequence.
+const int order[16]=int[16](5,11,12,2,10,4,3,13,1,15,8,6,14,0,7,9);
+void main() {
+    ivec2 pixel=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(pixel,ivec2(view.side)))) return;
+    int index=pixel.y*view.side+pixel.x;
+    if(view.target==0) {
+        data[index]=tracePixel(pixel,vec2(.5));
+        return;
+    }
+    int history=MAX_PIXELS+index*2;
+    uint rg=view.first==0?0u:data[history];
+    uint bn=view.first==0?0u:data[history+1];
+    for(int i=view.first;i<view.target;i++) {
+        int cell=order[i];
+        vec2 jitter=(vec2(cell&3,cell>>2)+.5)*.25;
+        uint color=tracePixel(pixel,jitter);
+        if(color!=0u) {
+            uint a=color>>24;
+            uvec3 pm=((uvec3(color,color>>8,color>>16)&255u)*a+127u)/255u;
+            rg+=pm.r|(pm.g<<16);
+            bn+=pm.b|(a<<16);
+        }
+    }
+    data[history]=rg;
+    data[history+1]=bn;
+    uint n=bn>>16;
+    uvec3 rgb=min(uvec3(255u),(255u*uvec3(rg&65535u,rg>>16,bn&65535u)+n/2u)/max(1u,n));
+    uint alpha=(n+uint(view.target)/2u)/uint(view.target);
+    data[index]=rgb.r|(rgb.g<<8)|(rgb.b<<16)|(alpha<<24);
+}

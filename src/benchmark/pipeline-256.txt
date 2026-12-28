@@ -1,0 +1,56 @@
+PIPE mixed.litematic 0 serial 7.7183 38.4245
+PIPE mixed.litematic 0 parallel 0.5671 3.2580
+PIPE mixed.litematic 1 parallel 0.4271 2.0977
+PIPE mixed.litematic 1 serial 0.3370 1.0147
+PIPE mixed.litematic 2 serial 0.4344 1.1094
+PIPE mixed.litematic 2 parallel 0.3562 0.9175
+PIPE mixed.litematic 3 parallel 0.3411 0.8578
+PIPE mixed.litematic 3 serial 0.2892 1.0231
+PIPE mixed.litematic 4 serial 0.3294 0.8558
+PIPE mixed.litematic 4 parallel 0.3329 0.8334
+PIPE mixed.litematic 5 parallel 0.3018 0.8204
+PIPE mixed.litematic 5 serial 0.2642 0.7759
+PIPE mixed.litematic 6 serial 0.3551 0.8591
+PIPE mixed.litematic 6 parallel 0.4395 0.9948
+PIPE 01 黄金岛.litematic 0 serial 109.4678 227.2401
+PIPE 01 黄金岛.litematic 0 parallel 97.1871 184.9737
+PIPE 01 黄金岛.litematic 1 parallel 98.3665 188.5946
+PIPE 01 黄金岛.litematic 1 serial 132.4863 215.3950
+PIPE 01 黄金岛.litematic 2 serial 119.8729 192.6123
+PIPE 01 黄金岛.litematic 2 parallel 93.6802 165.6420
+PIPE 01 黄金岛.litematic 3 parallel 94.0761 166.4769
+PIPE 01 黄金岛.litematic 3 serial 109.9974 182.7204
+PIPE 01 黄金岛.litematic 4 serial 108.5452 178.3255
+PIPE 01 黄金岛.litematic 4 parallel 94.1697 166.0843
+PIPE 01 黄金岛.litematic 5 parallel 93.2327 162.7445
+PIPE 01 黄金岛.litematic 5 serial 106.5298 175.9413
+PIPE 01 黄金岛.litematic 6 serial 106.3681 173.7660
+PIPE 01 黄金岛.litematic 6 parallel 88.1758 156.1871
+PIPE 03 遗落之境.litematic 0 serial 224.1883 362.6784
+PIPE 03 遗落之境.litematic 0 parallel 191.8771 249.6848
+PIPE 03 遗落之境.litematic 1 parallel 173.4332 230.1383
+PIPE 03 遗落之境.litematic 1 serial 210.2419 259.8606
+PIPE 03 遗落之境.litematic 2 serial 203.2872 253.6266
+PIPE 03 遗落之境.litematic 2 parallel 160.1651 210.7107
+PIPE 03 遗落之境.litematic 3 parallel 156.8644 207.2617
+PIPE 03 遗落之境.litematic 3 serial 193.4926 242.3361
+PIPE 03 遗落之境.litematic 4 serial 211.3370 264.8132
+PIPE 03 遗落之境.litematic 4 parallel 172.3391 223.2178
+PIPE 03 遗落之境.litematic 5 parallel 163.4988 216.8910
+PIPE 03 遗落之境.litematic 5 serial 208.7564 261.8636
+PIPE 03 遗落之境.litematic 6 serial 212.4413 265.1405
+PIPE 03 遗落之境.litematic 6 parallel 202.2220 264.6480
+PIPE 02 故宫.litematic 0 serial 2505.8714 2592.3872
+PIPE 02 故宫.litematic 0 parallel 2703.2731 2779.1188
+PIPE 02 故宫.litematic 1 parallel 2517.8554 2577.6335
+PIPE 02 故宫.litematic 1 serial 2557.7027 2607.4741
+PIPE 02 故宫.litematic 2 serial 2977.6437 3028.0337
+PIPE 02 故宫.litematic 2 parallel 1987.0192 2035.8182
+PIPE 02 故宫.litematic 3 parallel 2465.5796 2519.8297
+PIPE 02 故宫.litematic 3 serial 2807.2949 2881.2470
+PIPE 02 故宫.litematic 4 serial 3021.6601 3070.6128
+PIPE 02 故宫.litematic 4 parallel 1937.5040 1985.8570
+PIPE 02 故宫.litematic 5 parallel 2287.9655 2339.2129
+PIPE 02 故宫.litematic 5 serial 3516.3982 3570.0067
+PIPE 02 故宫.litematic 6 serial 2656.2494 2707.7483
+PIPE 02 故宫.litematic 6 parallel 2106.8764 2161.0078

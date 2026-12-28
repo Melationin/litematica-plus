@@ -1,0 +1,139 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.17.+'
+	id 'maven-publish'
+}
+
+repositories {
+    maven { url = "https://maven.fallenbreath.me/releases"; content { includeGroupAndSubgroups("me.fallenbreath") } }
+    maven { url = "https://masa.dy.fi/maven/sakura-ryoko"; content { includeGroupAndSubgroups("fi.dy.masa") } }
+    maven { url = "https://maven.terraformersmc.com/releases/"; content { includeGroupAndSubgroups("com.terraformersmc") } }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+    implementation "com.google.code.findbugs:jsr305:3.0.2"
+    implementation "fi.dy.masa.malilib:malilib-fabric-${project.minecraft_version_out}:${project.malilib_version}"
+    implementation files("libs/litematica-fabric-26.2-0.28.9.jar")
+    compileOnly "com.terraformersmc:modmenu:${project.mod_menu_version}"
+}
+
+version = project.mod_version
+base.archivesName = "litematica-plus-26.2"
+loom { accessWidenerPath = file("src/main/resources/plus.accesswidener") }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+processResources {
+    inputs.property("version", project.version)
+    filesMatching("fabric.mod.json") { expand(version: project.version) }
+}
+
+// Do not shadow a single upstream class. Mixin applies the optional definitions
+// before the target is defined. New helper types are ordinary classes.
+def upstream = file("libs/litematica-fabric-26.2-0.28.9.jar")
+def originals = new java.util.zip.ZipFile(upstream).withCloseable { z ->
+    z.entries().findAll { it.name.endsWith(".class") }.collect { it.name }.toSet()
+}
+sourceSets {
+    delta { compileClasspath += sourceSets.main.compileClasspath }
+}
+def patches = tasks.register("buildPatches", JavaExec) {
+    dependsOn compileJava, deltaClasses
+    def compiled = compileJava.destinationDirectory.get().asFile
+    def output = layout.buildDirectory.dir("methodDeltas").get().asFile
+    inputs.file(upstream)
+    inputs.dir(compiled)
+    inputs.dir("src/main/java/plus/mixin")
+    outputs.dir(output)
+    classpath = sourceSets.delta.output + sourceSets.delta.compileClasspath
+    mainClass.set("BuildPatches")
+    args upstream, compiled, output
+    doFirst { delete output }
+}
+jar {
+    inputs.file(upstream)
+    from("LICENSE.txt")
+    from(patches) { into "patches" }
+    eachFile { f -> if (originals.contains(f.path)) f.exclude() }
+}
+// The development classpath must use the packaged addon, too.
+tasks.named("runClient") {
+    dependsOn jar
+    classpath = configurations.runtimeClasspath.plus(files(tasks.jar))
+}
+
+if (hasProperty("smoke")) {
+    sourceSets {
+        smoke {
+            java.srcDir "src/smoke/java"
+            if (project.property("smoke") == "bench") {
+                java.srcDir "src/benchmark/java"
+                if (project.hasProperty("libraryBench")) {
+                    java.srcDir "src/libraryBench/java"
+                    java.srcDir "build/jzlib/src/main/java"
+                    java.srcDir "build/nayuki/src/io"
+                }
+            }
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        }
+    }
+    def testJar = tasks.register("testJar", Jar) {
+        archiveClassifier = "test"
+        from sourceSets.smoke.output
+        destinationDirectory = file("build/smoke")
+    }
+    tasks.register("smokeClient", JavaExec) {
+        dependsOn jar, testJar, configureClientLaunch
+        def mode = project.property("smoke")
+        if (mode=="voidTest") maxHeapSize="6G"
+        workingDir = file("build/client-" + mode)
+        mainClass.set("net.fabricmc.loader.impl.launch.knot.KnotClient")
+        classpath = sourceSets.main.runtimeClasspath.filter { f ->
+            f.isFile() && !f.name.startsWith("malilib-") && !f.name.startsWith("litematica-")
+        }
+        systemProperty "fabric.development", "false"
+        systemProperty "fabric.addMods", files(tasks.jar, testJar, configurations.runtimeClasspath.filter {
+            it.name.startsWith("malilib-") || it.name.startsWith("litematica-")
+        }).asPath
+        systemProperty "plus.mode", mode
+        systemProperty "plus.comparePreview", project.hasProperty("comparePreview")
+        systemProperty "plus.inflateBench", project.hasProperty("inflateBench") || project.hasProperty("libraryBench")
+        systemProperty "plus.libraryBench", project.hasProperty("libraryBench")
+        systemProperty "plus.pipelineBench", project.hasProperty("pipelineBench")
+        systemProperty "plus.previewProfile", "true"
+        args "--assetsDir", new File(gradle.gradleUserHomeDir, "caches/fabric-loom/assets").absolutePath,
+             "--assetIndex", "26.2-32", "--username", "ProjectionTest", "--accessToken", "0", "--version", "26.2"
+        doFirst {
+            new File(workingDir, "config").mkdirs()
+            new File(workingDir, "config/litematica_plus.json").text = groovy.json.JsonOutput.toJson([Plus:[replaceWorld:mode=="world" || mode=="browserWorld" || mode=="voidTest"]])
+            if (mode == "browserSearch") {
+                ["00-glass.litematic", "02-red_stained_glass.litematic", "sub/01-blue_stained_glass.litematic"].each { filename ->
+                    def fixture = new File(workingDir, "schematics/" + filename)
+                    fixture.parentFile.mkdirs()
+                    if (!fixture.exists()) fixture.bytes = file("src/smoke/mixed.litematic").bytes
+                }
+            }
+            if (mode.startsWith("browser")) {
+                project.copy {
+                    from "src/smoke/mixed.litematic"
+                    into new File(workingDir, "schematics")
+                }
+            }
+            new File(workingDir, "options.txt").text = "version:4903\nlang:zh_cn\ntutorialStep:none\nguiScale:2\nonboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:5\nmaxFps:60\n"
+            if (mode == "browserPack") {
+                def pack = new File(workingDir, "resourcepacks/preview-test")
+                def textures = new File(pack, "assets/minecraft/textures/block")
+                textures.mkdirs()
+                new File(pack, "pack.mcmeta").text = '{"pack":{"description":"Preview isolation test","min_format":88,"max_format":88}}'
+                def image = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB)
+                for (int y=0; y<16; y++) for (int x=0; x<16; x++) image.setRGB(x,y,0xff00ff)
+                for (def block : ["bookshelf", "bricks", "grass_block_top", "crafting_table_top", "oak_log"]) {
+                    javax.imageio.ImageIO.write(image, "png", new File(textures, block+".png"))
+                }
+                new File(workingDir, "options.txt") << 'resourcePacks:["vanilla","file/preview-test"]\n'
+            }
+        }
+    }
+}
