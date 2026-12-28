@@ -885,7 +885,7 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
         var entries = Set.copyOf(selectedEntries.values());
         var results = blockMismatches;
         var center = mc.player.blockPosition().immutable();
-        int limit = Configs.InfoOverlays.VERIFIER_ERROR_HIGHLIGHT_MAX_POSITIONS.getIntegerValue();
+        int limit = plus.VersionCompat.highlightLimit();
         highlights = CompletableFuture.supplyAsync(() ->
         {
             if (limit <= 0) return List.of();

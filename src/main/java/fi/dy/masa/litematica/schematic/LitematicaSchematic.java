@@ -2980,7 +2980,7 @@ public class LitematicaSchematic
 			for (BlockPos key : oldTE.keySet())
 			{
 				if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
-				CompoundData tags = SchematicConversionMaps.updateBlockEntity(SchematicConversionMaps.checkForIdTag(oldTE.get(key), minecraftDataVersion), minecraftDataVersion);
+				CompoundData tags = SchematicConversionMaps.updateBlockEntity(plus.VersionCompat.checkId(oldTE.get(key), minecraftDataVersion), minecraftDataVersion);
 				if (!tags.isEmpty())
 				newTE.put(key, tags);
 			}
@@ -3582,7 +3582,7 @@ public class LitematicaSchematic
 			type = FileType.fromFile(file);
 		}
 
-		if (type == FileType.INVALID || type == FileType.TEXT || type == FileType.JSON)
+		if (type == FileType.INVALID || "TEXT".equals(type.name()) || type == FileType.JSON)
 		{
 			return null;
 		}

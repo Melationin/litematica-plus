@@ -49,8 +49,7 @@ interface ProjectionRenderBackend extends AutoCloseable
         {
             boolean through = Configs.Visuals.SCHEMATIC_OVERLAY_RENDER_THROUGH.getBooleanValue() ||
                     Hotkeys.RENDER_OVERLAY_THROUGH_BLOCKS.getKeybind().isKeybindHeld();
-            float width = through ? Configs.Visuals.SCHEMATIC_OVERLAY_OUTLINE_WIDTH_THROUGH.getFloatValue()
-                                  : Configs.Visuals.SCHEMATIC_OVERLAY_OUTLINE_WIDTH.getFloatValue();
+            float width = plus.VersionCompat.outlineWidth(through);
             float[] colors = new float[24];
             for (var type : OverlayType.values())
             {

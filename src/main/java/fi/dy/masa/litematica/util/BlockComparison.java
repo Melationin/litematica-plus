@@ -8,7 +8,7 @@ public record BlockComparison(boolean ignoreAge, boolean ignoreFluids, boolean g
 {
     public static BlockComparison capture()
     {
-        return new BlockComparison(Configs.Visuals.IGNORE_CROP_AGE.getBooleanValue(),
+        return new BlockComparison(plus.VersionCompat.ignoreAge(),
                 Configs.Visuals.IGNORE_EXISTING_FLUIDS.getBooleanValue(),
                 Configs.Generic.ENABLE_DIFFERENT_BLOCKS.getBooleanValue(), new IgnoreBlockRegistry());
     }

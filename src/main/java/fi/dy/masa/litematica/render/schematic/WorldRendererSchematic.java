@@ -102,7 +102,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
     private WorldSchematic world;
     private GpuSampler gpuSampler;
     private ProfilerFiller profiler;
-    private final ConcurrentHashMap<Vec3, UUID> renderedEntities;
+    private final ConcurrentHashMap<Vec3, UUID> plusRenderedEntities;
     private int renderEntitiesStartupCounter;
     private int countEntitiesTotal;
     private int countEntitiesRendered;
@@ -113,7 +113,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
     public WorldRendererSchematic(Minecraft mc)
     {
         this.mc = mc;
-        this.renderedEntities = new ConcurrentHashMap<>();
+        this.plusRenderedEntities = new ConcurrentHashMap<>();
         this.schematicRenderState = this.getSchematicRenderState();
     }
 
@@ -704,7 +704,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
             this.countEntitiesRendered = 0;
             this.countEntitiesHidden = 0;
             this.countEntitiesTotal = this.world.getRegularEntityCount();
-            this.renderedEntities.clear();
+            this.plusRenderedEntities.clear();
 
             LayerRange layerRange = DataManager.getRenderLayerRange();
 
@@ -724,7 +724,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
 //                    );
 
                     if (!DataManager.getSchematicPlacementManager().checkIfChunkShouldRender(entityTmp.chunkPosition())) continue;
-                    if ((this.renderedEntities.containsKey(entityTmp.position()) && this.renderedEntities.get(entityTmp.position()).equals(entityTmp.getUUID())) ||
+                    if ((this.plusRenderedEntities.containsKey(entityTmp.position()) && this.plusRenderedEntities.get(entityTmp.position()).equals(entityTmp.getUUID())) ||
                         !layerRange.isPositionWithinRange(MathUtils.floor(entityTmp.getX()), MathUtils.floor(entityTmp.getY()), MathUtils.floor(entityTmp.getZ())))
                     {
 //                        LOGGER.warn("[WorldRenderer] prepareEntities/iterate: Chunk: {}, Skipping POS {} / UUID [{}]", chunkPos.toString(), entityTmp.position(), entityTmp.getStringUUID());
@@ -751,7 +751,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
                                     if (shouldRender)
                                     {
                                         this.getSchematicRenderState().entityStates.add(state);
-                                        this.renderedEntities.put(cm.position(), cm.getUUID());
+                                        this.plusRenderedEntities.put(cm.position(), cm.getUUID());
                                         ++this.countEntitiesRendered;
                                     }
                                 }
@@ -775,7 +775,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
                                     if (shouldRender)
                                     {
                                         this.getSchematicRenderState().entityStates.add(state);
-                                        this.renderedEntities.put(acp.position(), acp.getUUID());
+                                        this.plusRenderedEntities.put(acp.position(), acp.getUUID());
                                         ++this.countEntitiesRendered;
                                     }
                                 }
@@ -824,7 +824,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
 						EntityRenderState state = this.getEntityRenderer().extractEntity(entityTmp, tickProgress);
 						this.getSchematicRenderState().entityStates.add(state);
 
-                        this.renderedEntities.put(entityTmp.position(), entityTmp.getUUID());
+                        this.plusRenderedEntities.put(entityTmp.position(), entityTmp.getUUID());
                         ++this.countEntitiesRendered;
                     }
 //                    else

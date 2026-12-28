@@ -102,7 +102,7 @@ public final class LitematicReader
         for (int type; (type = in.readUnsignedByte()) != Tag.TAG_END; )
         {
             String key = in.readUTF();
-            tags.increment(32L + 2L * key.length());
+            plus.VersionCompat.increment(tags,32 + 2 * key.length());
             if (depth == 2 && key.equals("BlockStates"))
             {
                 if (type != Tag.TAG_LONG_ARRAY) throw new IOException("Invalid BlockStates tag");
